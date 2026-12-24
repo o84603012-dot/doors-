@@ -15,7 +15,6 @@
 <meta name="apple-mobile-web-app-title" content="جرد ابواب">
 <meta name="theme-color" content="#0a2463">
 <meta name="claude:search" content="برنامج مخزن أبواب هاوس دور حسب اللون والكود والقياس. يسجّل البيع والإضافة بالتاريخ والوقت ويعرض السجل.">
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light;--bg:#f3f4f6;--card:#fff;--ink:#1d2129;--mute:#6b7280;--line:#d5d8e0;--head:#e9e8dc;--brand:#e4ec52;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#15171c;--card:#20232b;--ink:#eef0f4;--mute:#9aa1ad;--line:#3a3f4b;--head:#2c2f36;--brand:#6d731c}}
@@ -27,7 +26,7 @@ button,input{font:inherit;color:inherit}button{border:1px solid var(--line);back
 .row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.row>button{flex:1}
 .on{outline:3px solid var(--ink);font-weight:800}
 #colors{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-bottom:10px}
-#colors button{color:#fff;font-size:.8rem;border:0;text-shadow:0 1px 2px #000}
+#colors button{font-size:.8rem;border:1px solid #888}
 h2{margin:0;padding:6px;text-align:center;color:#fff;text-shadow:0 1px 2px #000;font-size:1.05rem}
 table{width:100%;border-collapse:collapse;background:var(--card);text-align:center;margin-bottom:10px}
 th,td{border:1px solid var(--line);padding:0}th{background:var(--head);padding:5px}
@@ -46,57 +45,67 @@ small{color:var(--mute);display:block}#msg{text-align:center;color:var(--mute);m
 <h1>مخزن أبواب هاوس دور</h1>
 <div class="row"><button id="t1" class="on">المخزن</button><button id="t2">سجل الحركة</button><button id="exp">تصدير الجرد</button><button id="share">ربط هاتف آخر</button></div>
 <div id="msg">جارٍ تحميل المخزن…</div>
-<section id="setup" hidden><p>الصق رابط قاعدة البيانات من Firebase، أو رابط الربط المرسل من الهاتف الأول.</p>
+<section id="setup" hidden><p>اختياري: للمزامنة بين الهواتف فقط. الصق رابط قاعدة البيانات من Firebase، أو رابط الربط المرسل من الهاتف الأول.</p>
 <input id="url" dir="ltr" placeholder="https://....firebaseio.com" aria-label="رابط قاعدة البيانات">
 <div class="row"><button id="go">ربط</button></div></section>
 <section id="stock"><div id="colors"></div><h2 id="title"></h2><table id="doors"></table><table id="acc"></table></section>
 <section id="hist" hidden></section>
 <section id="rep" hidden><div class="row"><button id="dl" hidden>تنزيل PDF</button><button id="back">رجوع للمخزن</button></div><div id="report"></div></section>
+<dialog id="cf"><b id="ct"></b><div id="ce" role="alert"></div>
+<div class="row"><button class="sell" id="yes">نعم، ألغِ الحركة</button></div><div class="row"><button id="no">رجوع</button></div></dialog>
 <dialog id="dlg"><b id="name"></b><small id="have"></small>
-<input id="qty" type="text" inputmode="numeric" aria-label="العدد">
+<input id="qty" type="text" inputmode="numeric" placeholder="العدد" aria-label="العدد">
 <input id="cust" type="text" placeholder="اسم الزبون (للبيع)" aria-label="اسم الزبون" autocomplete="off">
 <div id="err" role="alert"></div>
 <div class="row"><button class="sell" data-a="بيع">بيع (تنزيل)</button></div>
 <div class="row"><button data-a="إضافة">إضافة للمخزن</button></div>
 <div class="row"><button data-a="">إغلاق</button></div></dialog>
 </main>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
-const C=[["صاج","#d6336c"],["بلوطي // رصاصي","#8d7f9c"],["اسود","#2b2b36"],["انترسات","#34499a"],["وايتك","#9b8794"],["تمري","#8f2338"],["ابيض","#8a8f99"],["كريمي","#a8956b"],["صاج فاتح لامع","#e0671c"],["صاج فاتح ناشف","#c9772f"],["صاج MDF","#c58a3d"],["انترسات MDF","#4358b5"],["ابيض MDF","#737b88"],["قهوائي","#5d3a26"],["رصاصي جديد","#343a5e"],["بلوطي جديد","#6f5782"]];
+const C=[["صاج","#a8713d"],["بلوطي // رصاصي","#b4b6b2"],["اسود","#2b2b36"],["انترسات","#34499a"],["وايتك","#eee8c9"],["تمري","#6e3b0c"],["ابيض","#ffffff"],["كريمي","#f3ebdb"],["صاج فاتح لامع","#e0671c"],["صاج فاتح ناشف","#c9772f"],["صاج MDF","#dcb47c"],["انترسات MDF","#28327a"],["ابيض MDF","#ffffff"],["قهوائي","#4b2e1e"],["رصاصي جديد","#777b80"],["بلوطي جديد","#6f5782"]];
 const OFF=new Set([3,8,9,15]),V=[...C.keys()].filter(i=>!OFF.has(i));
+const ink=h=>{const n=parseInt(h.slice(1),16);return(n>>16)*.3+(n>>8&255)*.59+(n&255)*.11>150?"#111":"#fff"};
 const codes=[1,2,3,5,7,8,9,11],sizes=[203,225,85],acc=["جنب ستندر","جنب هوائية","جنب عالي","ماسكة ستندر","ماسكة عالي"];
 const $=id=>document.getElementById(id);
-let cur=0,item=null,S={},log=[],cfg=null,ready=false,busy=false;
+let cur=0,item=null,S={},log=[],cfg=null,busy=false;
 const get=(c,k)=>S[c+"_"+k]||0;
 const label=(c,k)=>C[c][0]+" — "+(k[0]=="a"?acc[k.slice(1)]:"كود "+k.split("_")[0]+" قياس "+k.split("_")[1]);
 function el(tag,text,parent){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(parent)parent.append(e);return e}
 function cell(tr,k){const n=get(cur,k),b=el("button",n,el("td",undefined,tr));if(!n)b.className="z";b.setAttribute("aria-label",label(cur,k)+": "+n);b.onclick=()=>open(k)}
 function draw(){
- $("colors").replaceChildren();C.forEach(([n,h],i)=>{if(OFF.has(i))return;const b=el("button",n,$("colors"));b.style.background=h;if(i==cur)b.className="on";b.onclick=()=>{cur=i;draw()}});
- $("title").textContent=C[cur][0];$("title").style.background=C[cur][1];
+ $("colors").replaceChildren();C.forEach(([n,h],i)=>{if(OFF.has(i))return;const b=el("button",n,$("colors"));b.style.background=h;b.style.color=ink(h);b.style.textShadow="none";if(i==cur)b.className="on";b.onclick=()=>{cur=i;draw()}});
+ $("title").textContent=C[cur][0];$("title").style.background=C[cur][1];$("title").style.color=ink(C[cur][1]);$("title").style.textShadow="none";
  const t=$("doors");t.replaceChildren();let h=el("tr",undefined,t);["الكود",...sizes.map(s=>s+" CM")].forEach(x=>el("th",x,h));
  codes.forEach(c=>{const r=el("tr",undefined,t);el("th",c==11?"11 سوبر":c,r);sizes.forEach(s=>cell(r,c+"_"+s))});
  const a=$("acc");a.replaceChildren();acc.forEach((n,i)=>{const r=el("tr",undefined,a);el("th",n,r);cell(r,"a"+i)});
  const H=$("hist");H.replaceChildren();if(!log.length)el("div","لا توجد حركة بعد.",H).className="log";
  log.forEach(x=>{const d=el("div",undefined,H);d.className="log";const s=el("div",x.a+" "+x.q+" | "+label(x.c,x.k),d);if(x.n)el("small","الزبون: "+x.n,s);
   el("small",new Date(x.t).toLocaleString("ar-IQ",{dateStyle:"medium",timeStyle:"short"})+" — الرصيد بعدها "+x.after+(x.undone?" (ملغاة)":""),s);
-  if(!x.undone&&x.a!="إلغاء"){const b=el("button","إلغاء",d);b.onclick=()=>{if(b.dataset.sure)undo(x);else{b.dataset.sure=1;b.textContent="تأكيد الإلغاء"}}}})
+  if(!x.undone&&x.a!="إلغاء"){const b=el("button","إلغاء",d);b.onclick=()=>ask(x)}})
 }
-function open(k){if(!ready)return;item=k;$("name").textContent=label(cur,k);$("have").textContent="الرصيد الحالي: "+get(cur,k);$("qty").value=1;$("cust").value="";$("err").textContent="";$("dlg").showModal()}
+function open(k){item=k;$("name").textContent=label(cur,k);$("have").textContent="الرصيد الحالي: "+get(cur,k);$("qty").value="";$("cust").value="";$("err").textContent="";$("dlg").showModal()}
 const api=(p,q="")=>cfg.u+"/hd/"+cfg.k+p+".json"+q;
 const inc=n=>({".sv":{increment:n}});
-async function send(body){
- if(busy)return false;busy=true;$("msg").textContent="جارٍ الحفظ…";body.v=Date.now();
- try{const res=await fetch(api(""),{method:"PATCH",body:JSON.stringify(body)});
-  if(!res.ok)throw 0;$("msg").textContent="";await load();return true}
- catch(e){$("msg").textContent="لم يتم الحفظ. تأكد من الإنترنت والرصيد ثم حاول مرة ثانية.";load();return false}
- finally{busy=false}}
-function change(c,k,d,a,q,n="",extra={}){
+let D={k:"",S:{},log:[],q:[]};
+try{D=JSON.parse(localStorage.getItem("hddata"))||D}catch(e){}
+const save=()=>{try{localStorage.setItem("hddata",JSON.stringify(D));return true}catch(e){return false}};
+function refresh(){
+ S={...D.S};const m=new Map(D.log.map(x=>[x.id,{...x}]));
+ D.q.forEach(o=>{const key=o.c+"_"+o.k;S[key]=(S[key]||0)+o.d;m.set(o.id,{...o.e,id:o.id});if(o.u&&m.has(o.u))m.get(o.u).undone=true});
+ log=[...m.values()].sort((x,y)=>y.t-x.t).slice(0,200);draw();status()}
+function status(t){$("msg").textContent=t||(cfg&&D.q.length?"محفوظ على الهاتف — بانتظار الإنترنت للمزامنة: "+D.q.length:"")}
+function change(c,k,d,a,q,n="",u=""){
  const id=Date.now()+"-"+Math.random().toString(36).slice(2,6);
- return send({["s/"+c+"_"+k]:inc(d),["log/"+id]:{t:Date.now(),c,k,a,q,n,after:get(c,k)+d},...extra})}
+ D.q.push({id,c,k,d,u,e:{t:Date.now(),c,k,a,q,n,after:get(c,k)+d}});
+ if(!save()){D.q.pop();status("تعذر الحفظ على الهاتف.");return false}
+ refresh();sync();return true}
 function undo(x){const d=x.a=="بيع"?x.q:-x.q;
- if(get(x.c,x.k)+d<0){$("msg").textContent="لا يمكن الإلغاء لأن الرصيد سيصبح أقل من صفر.";return}
- change(x.c,x.k,d,"إلغاء",x.q,x.n,{["log/"+x.id+"/undone"]:true})}
+ if(get(x.c,x.k)+d<0)return "لا يمكن الإلغاء لأن الرصيد سيصبح أقل من صفر.";
+ return change(x.c,x.k,d,"إلغاء",x.q,x.n,x.id)?"":"لم يتم الإلغاء."}
+let pend=null;
+function ask(x){pend=x;$("ct").textContent="إلغاء: "+x.a+" "+x.q+" | "+label(x.c,x.k);$("ce").textContent="";$("yes").disabled=false;$("cf").showModal()}
+$("no").onclick=()=>$("cf").close();
+$("yes").onclick=async()=>{$("yes").disabled=true;const err=undo(pend);if(err){$("ce").textContent=err;$("yes").disabled=false}else $("cf").close()};
 $("dlg").querySelectorAll("button").forEach(b=>b.onclick=async()=>{
  const a=b.dataset.a;if(!a)return $("dlg").close();
  const v=$("qty").value.trim().replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d));
@@ -104,25 +113,25 @@ $("dlg").querySelectorAll("button").forEach(b=>b.onclick=async()=>{
  if(!/^\d+$/.test(v)||!q)return $("err").textContent="اكتب عدداً صحيحاً.";
  if(a=="بيع"&&q>have)return $("err").textContent="الموجود "+have+" فقط.";
  const n=$("cust").value.trim();if(a=="بيع"&&!n)return $("err").textContent="اكتب اسم الزبون.";
- if(await change(cur,item,a=="بيع"?-q:q,a,q,a=="بيع"?n:""))$("dlg").close();else $("err").textContent="لم يتم الحفظ."});
+ if(change(cur,item,a=="بيع"?-q:q,a,q,a=="بيع"?n:""))$("dlg").close();else $("err").textContent="لم يتم الحفظ."});
 const tab=h=>{$("rep").hidden=true;$("hist").hidden=!h;$("stock").hidden=h;$("t1").className=h?"":"on";$("t2").className=h?"on":""};
 $("t1").onclick=()=>tab(false);$("t2").onclick=()=>tab(true);
 function report(){
  const R=$("report");R.replaceChildren();el("h1","جرد أبواب هاوس دور",R);el("p","التاريخ: "+new Date().toLocaleString("ar-IQ",{dateStyle:"medium",timeStyle:"short"}),R);
- C.forEach(([name,color],c)=>{if(OFF.has(c))return;const h=el("h2",name,R);h.style.background=color;
+ C.forEach(([name,color],c)=>{if(OFF.has(c))return;const h=el("h2",name,R);h.style.background=color;h.style.color=ink(color);h.style.textShadow="none";
   const t=el("table",undefined,R);let r=el("tr",undefined,t);["الكود",...sizes.map(x=>x+" CM")].forEach(x=>el("th",x,r));
   codes.forEach(k=>{r=el("tr",undefined,t);el("th",k==11?"11 سوبر":k,r);sizes.forEach(z=>el("td",get(c,k+"_"+z),r))});
   const a=el("table",undefined,R);r=el("tr",undefined,a);acc.forEach(x=>el("th",x,r));r=el("tr",undefined,a);acc.forEach((x,i)=>el("td",get(c,"a"+i),r))})
 }
 const dl={save:async({filename,data})=>{const a=document.createElement("a");a.href=URL.createObjectURL(data);a.download=filename;document.body.append(a);a.click();a.remove()}};
-$("exp").onclick=()=>{if(!ready)return;if(dl)return $("dl").onclick();report();$("stock").hidden=$("hist").hidden=true;$("rep").hidden=false;$("t1").className=$("t2").className=""};
+$("exp").onclick=()=>{if(dl)return $("dl").onclick();report();$("stock").hidden=$("hist").hidden=true;$("rep").hidden=false;$("t1").className=$("t2").className=""};
 $("back").onclick=()=>tab(false);
 $("dl").onclick=async()=>{
  try{await document.fonts.load("600 20px Cairo","جرد").catch(()=>{});
   await dl.save({filename:"جرد-هاوس-دور-"+new Date().toISOString().slice(0,10)+".pdf",data:pdf()})}
  catch(e){$("msg").textContent="لم يتم تنزيل الملف."}};
 function pdf(){
- const doc=new window.jspdf.jsPDF({unit:"px",format:[1240,1754],hotfixes:["px_scaling"]});
+ const pages=[];
  const date=new Date().toLocaleString("ar-IQ",{dateStyle:"medium",timeStyle:"short"});
  for(let p=0;p<V.length/8;p++){
   const cv=document.createElement("canvas");cv.width=1240;cv.height=1754;const g=cv.getContext("2d");
@@ -132,40 +141,70 @@ function pdf(){
   box(30,20,1180,60,"جرد أبواب هاوس دور — التاريخ: "+date,"#e4ec52","#111",30);
   V.slice(p*8,p*8+8).forEach((c,i)=>{
    const [name,color]=C[c],right=i%2?600:1210,y=105+Math.floor(i/2)*410;
-   const row=(cells,top,h,bg)=>{const w=580/cells.length;cells.forEach((t,j)=>box(right-w*(j+1),top,w,h,String(t),bg,"#111",h<34&&bg?16:20))};
-   box(right-580,y,580,40,name,color,"#fff",24);
-   row(["الكود",...sizes.map(z=>z+" CM")],y+40,34,"#e9e8dc");
-   codes.forEach((k,n)=>row([k==11?"11 سوبر":k,...sizes.map(z=>get(c,k+"_"+z))],y+74+n*32,32));
+   const row=(cells,top,h,bg,code)=>{const w=580/cells.length;cells.forEach((t,j)=>box(right-w*(j+1),top,w,h,String(t),code&&!j?"#ffd23f":bg,"#111",h<34&&bg?16:20))};
+   box(right-580,y,580,40,name,color,ink(color),24);
+   row(["الكود",...sizes.map(z=>z+" CM")],y+40,34,"#e9e8dc",true);
+   codes.forEach((k,n)=>row([k==11?"11 سوبر":k,...sizes.map(z=>get(c,k+"_"+z))],y+74+n*32,32,"",true));
    row(acc,y+330,32,"#e9e8dc");row(acc.map((x,j)=>get(c,"a"+j)),y+362,32);
   });
-  if(p)doc.addPage([1240,1754]);
-  doc.addImage(cv.toDataURL("image/jpeg",0.92),"JPEG",0,0,1240,1754);
+  pages.push(atob(cv.toDataURL("image/jpeg",0.92).split(",")[1]));
  }
- return doc.output("blob")}
+ return makePdf(pages)}
+function makePdf(pages){
+ let out="%PDF-1.4\n";const off=[];
+ const obj=(n,body)=>{off[n]=out.length;out+=n+" 0 obj\n"+body+"\nendobj\n"};
+ const stream=(dict,data)=>"<<"+dict+"/Length "+data.length+">>\nstream\n"+data+"\nendstream";
+ obj(1,"<</Type/Catalog/Pages 2 0 R>>");
+ obj(2,"<</Type/Pages/Count "+pages.length+"/Kids["+pages.map((_,i)=>(3+i*3)+" 0 R").join(" ")+"]>>");
+ pages.forEach((img,i)=>{const n=3+i*3;
+  obj(n,"<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</XObject<</I "+(n+2)+" 0 R>>>>/Contents "+(n+1)+" 0 R>>");
+  obj(n+1,stream("","q 595 0 0 842 0 0 cm /I Do Q"));
+  obj(n+2,stream("/Type/XObject/Subtype/Image/Width 1240/Height 1754/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode",img))});
+ const x=out.length;
+ out+="xref\n0 "+off.length+"\n0000000000 65535 f \n"+off.slice(1).map(o=>String(o).padStart(10,"0")+" 00000 n \n").join("")+"trailer\n<</Size "+off.length+"/Root 1 0 R>>\nstartxref\n"+x+"\n%%EOF";
+ return new Blob([Uint8Array.from(out,c=>c.charCodeAt(0))],{type:"application/pdf"})}
 
 draw();
-async function load(){
- try{const [a,b]=await Promise.all([fetch(api("/s")),fetch(api("/log",'?orderBy="$key"&limitToLast=200'))]);
-  if(!a.ok||!b.ok)throw 0;
-  S=await a.json()||{};log=Object.entries(await b.json()||{}).sort((x,y)=>y[1].t-x[1].t).map(([id,x])=>({...x,id}));
-  ready=true;$("msg").textContent="";draw()}
- catch(e){$("msg").textContent="تعذر الاتصال. تأكد من الإنترنت ورابط Firebase وقواعده."}}
+async function req(url,opt={}){
+ const a=new AbortController(),t=setTimeout(()=>a.abort(),15000);
+ try{const r=await fetch(url,{...opt,signal:a.signal});if(!r.ok)throw r.status;return await r.json()}
+ finally{clearTimeout(t)}}
+let again=false;
+async function sync(){
+ if(!cfg)return;if(busy){again=true;return}busy=true;
+ try{
+  while(D.q.length){const o=D.q[0];
+   if(!await req(api("/log/"+o.id))){
+    const body={["s/"+o.c+"_"+o.k]:inc(o.d),["log/"+o.id]:o.e,v:Date.now()};
+    if(o.u)body["log/"+o.u+"/undone"]=true;
+    await req(api(""),{method:"PATCH",body:JSON.stringify(body)})}
+   const key=o.c+"_"+o.k;D.S[key]=(D.S[key]||0)+o.d;
+   D.log.forEach(x=>{if(x.id===o.u)x.undone=true});D.log.push({...o.e,id:o.id});D.q.shift();save()}
+  const [a,b]=await Promise.all([req(api("/s")),req(api("/log",'?orderBy="$key"&limitToLast=200'))]);
+  D.S=a||{};D.log=Object.entries(b||{}).map(([id,x])=>({...x,id}));save();$("setup").hidden=true;refresh()}
+ catch(e){status(e===401?"Firebase يرفض الوصول: انشر محتوى rules.json في تبويب Rules.":"تعمل الآن بدون إنترنت"+(D.q.length?" — بانتظار المزامنة: "+D.q.length:""))}
+ finally{busy=false;if(again){again=false;sync()}}}
 const good=u=>/^https:\/\/[a-z0-9.-]+\.(firebaseio\.com|firebasedatabase\.app)$/.test(u);
+let es=null;
 function start(){
- $("setup").hidden=true;load();
- new EventSource(api("/v")).addEventListener("put",load);
- document.addEventListener("visibilitychange",()=>{if(!document.hidden)load()})}
+ if(D.k&&D.k!==cfg.k)D={k:"",S:{},log:[],q:[]};
+ D.k=cfg.k;save();$("setup").hidden=true;refresh();sync();
+ if(es)es.close();es=new EventSource(api("/v"));es.addEventListener("put",sync)}
+addEventListener("online",()=>{if(cfg)start()});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)sync()});
+setInterval(()=>{if(D.q.length)sync()},30000);
 try{cfg=JSON.parse(location.hash.length>1?atob(location.hash.slice(1)):localStorage.getItem("hdcfg"))}catch(e){}
 if(cfg&&good(cfg.u)&&/^[a-f0-9]{32}$/.test(cfg.k)){try{localStorage.setItem("hdcfg",JSON.stringify(cfg))}catch(e){}start()}
-else{cfg=null;$("setup").hidden=false;$("msg").textContent=""}
+else{cfg=null;refresh()}
 $("go").onclick=()=>{const t=$("url").value.trim();
  if(t.includes("#")){try{const c=JSON.parse(atob(t.split("#")[1]));if(good(c.u)&&/^[a-f0-9]{32}$/.test(c.k)){cfg=c;try{localStorage.setItem("hdcfg",JSON.stringify(c))}catch(e){}$("msg").textContent="";return start()}}catch(e){}return $("msg").textContent="رابط الربط غير صحيح."}
  const u=t.replace(/\/+$/,"");
  if(!good(u))return $("msg").textContent="الرابط غير صحيح.";
  cfg={u,k:[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,"0")).join("")};
  try{localStorage.setItem("hdcfg",JSON.stringify(cfg))}catch(e){}$("msg").textContent="";start()};
-$("share").onclick=async()=>{if(!cfg)return;const url=location.origin+location.pathname+"#"+btoa(JSON.stringify(cfg));
+$("share").onclick=async()=>{if(!cfg){$("setup").hidden=!$("setup").hidden;return}const url=location.origin+location.pathname+"#"+btoa(JSON.stringify(cfg));
  try{if(navigator.share)await navigator.share({title:"مخزن هاوس دور",url});else{await navigator.clipboard.writeText(url);$("msg").textContent="تم نسخ رابط الربط."}}catch(e){}};
+if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 </body>
 </html>
