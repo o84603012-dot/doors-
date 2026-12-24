@@ -31,6 +31,7 @@ h2{margin:0;padding:6px;text-align:center;color:#fff;text-shadow:0 1px 2px #000;
 table{width:100%;border-collapse:collapse;background:var(--card);text-align:center;margin-bottom:10px}
 th,td{border:1px solid var(--line);padding:0}th{background:var(--head);padding:5px}
 td button{width:100%;min-height:42px;border:0;border-radius:0;background:none;font-weight:800}
+#acc{table-layout:fixed;font-size:.75rem}#acc th:first-child{width:21%}#acc th{padding:3px 0}#acc td button{padding:0}
 .z{color:var(--mute);font-weight:400}
 dialog{border:0;border-radius:14px;background:var(--card);color:var(--ink);width:min(92vw,360px)}dialog::backdrop{background:#0008}
 input{width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);text-align:center;font-size:1.3rem;margin:6px 0}
@@ -50,7 +51,6 @@ small{color:var(--mute);display:block}#msg{text-align:center;color:var(--mute);m
 <div class="row"><button id="go">ربط</button></div></section>
 <section id="stock"><div id="colors"></div><h2 id="title"></h2><table id="doors"></table><table id="acc"></table></section>
 <section id="hist" hidden></section>
-<section id="rep" hidden><div class="row"><button id="dl" hidden>تنزيل PDF</button><button id="back">رجوع للمخزن</button></div><div id="report"></div></section>
 <dialog id="cf"><b id="ct"></b><div id="ce" role="alert"></div>
 <div class="row"><button class="sell" id="yes">نعم، ألغِ الحركة</button></div><div class="row"><button id="no">رجوع</button></div></dialog>
 <dialog id="dlg"><b id="name"></b><small id="have"></small>
@@ -69,7 +69,7 @@ const codes=[1,2,3,5,7,8,9,11],sizes=[203,225,85],acc=["جنب ستندر","جن
 const $=id=>document.getElementById(id);
 let cur=0,item=null,S={},log=[],cfg=null,busy=false;
 const get=(c,k)=>S[c+"_"+k]||0;
-const label=(c,k)=>C[c][0]+" — "+(k[0]=="a"?acc[k.slice(1)]:"كود "+k.split("_")[0]+" قياس "+k.split("_")[1]);
+const label=(c,k)=>C[c][0]+" — "+(k[0]=="a"?acc[k.slice(1).split("_")[0]]+(k.includes("_")?" كود "+k.split("_")[1]:""):"كود "+k.split("_")[0]+" قياس "+k.split("_")[1]);
 function el(tag,text,parent){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(parent)parent.append(e);return e}
 function cell(tr,k){const n=get(cur,k),b=el("button",n,el("td",undefined,tr));if(!n)b.className="z";b.setAttribute("aria-label",label(cur,k)+": "+n);b.onclick=()=>open(k)}
 function draw(){
@@ -77,7 +77,10 @@ function draw(){
  $("title").textContent=C[cur][0];$("title").style.background=C[cur][1];$("title").style.color=ink(C[cur][1]);$("title").style.textShadow="none";
  const t=$("doors");t.replaceChildren();let h=el("tr",undefined,t);["الكود",...sizes.map(s=>s+" CM")].forEach(x=>el("th",x,h));
  codes.forEach(c=>{const r=el("tr",undefined,t);el("th",c==11?"11 سوبر":c,r);sizes.forEach(s=>cell(r,c+"_"+s))});
- const a=$("acc");a.replaceChildren();acc.forEach((n,i)=>{const r=el("tr",undefined,a);el("th",n,r);cell(r,"a"+i)});
+ const a=$("acc");a.replaceChildren();
+ const old=acc.some((n,i)=>get(cur,"a"+i));
+ let r=el("tr",undefined,a);el("th","الكود",r);for(let c=1;c<=11;c++)el("th",c,r);if(old)el("th","بلا كود",r);
+ acc.forEach((n,i)=>{const r=el("tr",undefined,a);el("th",n,r);for(let c=1;c<=11;c++)cell(r,"a"+i+"_"+c);if(old)cell(r,"a"+i)});
  const H=$("hist");H.replaceChildren();if(!log.length)el("div","لا توجد حركة بعد.",H).className="log";
  log.forEach(x=>{const d=el("div",undefined,H);d.className="log";const s=el("div",x.a+" "+x.q+" | "+label(x.c,x.k),d);if(x.n)el("small","الزبون: "+x.n,s);
   el("small",new Date(x.t).toLocaleString("ar-IQ",{dateStyle:"medium",timeStyle:"short"})+" — الرصيد بعدها "+x.after+(x.undone?" (ملغاة)":""),s);
@@ -114,40 +117,39 @@ $("dlg").querySelectorAll("button").forEach(b=>b.onclick=async()=>{
  if(a=="بيع"&&q>have)return $("err").textContent="الموجود "+have+" فقط.";
  const n=$("cust").value.trim();if(a=="بيع"&&!n)return $("err").textContent="اكتب اسم الزبون.";
  if(change(cur,item,a=="بيع"?-q:q,a,q,a=="بيع"?n:""))$("dlg").close();else $("err").textContent="لم يتم الحفظ."});
-const tab=h=>{$("rep").hidden=true;$("hist").hidden=!h;$("stock").hidden=h;$("t1").className=h?"":"on";$("t2").className=h?"on":""};
+const tab=h=>{$("hist").hidden=!h;$("stock").hidden=h;$("t1").className=h?"":"on";$("t2").className=h?"on":""};
 $("t1").onclick=()=>tab(false);$("t2").onclick=()=>tab(true);
-function report(){
- const R=$("report");R.replaceChildren();el("h1","جرد أبواب هاوس دور",R);el("p","التاريخ: "+new Date().toLocaleString("ar-IQ",{dateStyle:"medium",timeStyle:"short"}),R);
- C.forEach(([name,color],c)=>{if(OFF.has(c))return;const h=el("h2",name,R);h.style.background=color;h.style.color=ink(color);h.style.textShadow="none";
-  const t=el("table",undefined,R);let r=el("tr",undefined,t);["الكود",...sizes.map(x=>x+" CM")].forEach(x=>el("th",x,r));
-  codes.forEach(k=>{r=el("tr",undefined,t);el("th",k==11?"11 سوبر":k,r);sizes.forEach(z=>el("td",get(c,k+"_"+z),r))});
-  const a=el("table",undefined,R);r=el("tr",undefined,a);acc.forEach(x=>el("th",x,r));r=el("tr",undefined,a);acc.forEach((x,i)=>el("td",get(c,"a"+i),r))})
-}
-const dl={save:async({filename,data})=>{const a=document.createElement("a");a.href=URL.createObjectURL(data);a.download=filename;document.body.append(a);a.click();a.remove()}};
-$("exp").onclick=()=>{if(dl)return $("dl").onclick();report();$("stock").hidden=$("hist").hidden=true;$("rep").hidden=false;$("t1").className=$("t2").className=""};
-$("back").onclick=()=>tab(false);
-$("dl").onclick=async()=>{
- try{await document.fonts.load("600 20px Cairo","جرد").catch(()=>{});
-  await dl.save({filename:"جرد-هاوس-دور-"+new Date().toISOString().slice(0,10)+".pdf",data:pdf()})}
- catch(e){$("msg").textContent="لم يتم تنزيل الملف."}};
+$("exp").onclick=async()=>{
+ try{
+  const blob=pdf(),name="جرد-هاوس-دور-"+new Date().toISOString().slice(0,10)+".pdf";
+  let file=null;try{file=new File([blob],name,{type:"application/pdf"})}catch(e){}
+  if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
+   try{await navigator.share({files:[file]});return}catch(e){if(e.name==="AbortError")return}}
+  const l=document.createElement("a");l.href=URL.createObjectURL(blob);l.download=name;document.body.append(l);l.click();l.remove();
+  status("تم تجهيز ملف الجرد، ابحث عنه في التنزيلات.")}
+ catch(e){status("تعذر تصدير الجرد: "+e.message)}};
 function pdf(){
  const pages=[];
  const date=new Date().toLocaleString("ar-IQ",{dateStyle:"medium",timeStyle:"short"});
- for(let p=0;p<V.length/8;p++){
+ for(let p=0;p<V.length/6;p++){
   const cv=document.createElement("canvas");cv.width=1240;cv.height=1754;const g=cv.getContext("2d");
   g.direction="rtl";g.textAlign="center";g.textBaseline="middle";g.strokeStyle="#777";
   const box=(x,y,w,h,text,bg,fg,size)=>{g.fillStyle=bg||"#fff";g.fillRect(x,y,w,h);g.strokeRect(x,y,w,h);g.fillStyle=fg||"#111";g.font="600 "+(size||20)+"px Cairo,Tahoma,sans-serif";g.fillText(text,x+w/2,y+h/2,w-6)};
   g.fillStyle="#fff";g.fillRect(0,0,1240,1754);
   box(30,20,1180,60,"جرد أبواب هاوس دور — التاريخ: "+date,"#e4ec52","#111",30);
-  V.slice(p*8,p*8+8).forEach((c,i)=>{
-   const [name,color]=C[c],right=i%2?600:1210,y=105+Math.floor(i/2)*410;
+  V.slice(p*6,p*6+6).forEach((c,i)=>{
+   const [name,color]=C[c],right=i%2?600:1210,y=105+Math.floor(i/2)*545;
    const row=(cells,top,h,bg,code)=>{const w=580/cells.length;cells.forEach((t,j)=>box(right-w*(j+1),top,w,h,String(t),code&&!j?"#ffd23f":bg,"#111",h<34&&bg?16:20))};
    box(right-580,y,580,40,name,color,ink(color),24);
    row(["الكود",...sizes.map(z=>z+" CM")],y+40,34,"#e9e8dc",true);
    codes.forEach((k,n)=>row([k==11?"11 سوبر":k,...sizes.map(z=>get(c,k+"_"+z))],y+74+n*32,32,"",true));
-   row(acc,y+330,32,"#e9e8dc");row(acc.map((x,j)=>get(c,"a"+j)),y+362,32);
+   const old=acc.some((x,j)=>get(c,"a"+j));
+   const line=(name,vals,top,bg)=>{box(right-130,top,130,29,name,"#e9e8dc","#111",17);const w=450/vals.length;vals.forEach((v,j)=>box(right-130-w*(j+1),top,w,29,String(v),bg,"#111",17))};
+   const nums=[1,2,3,4,5,6,7,8,9,10,11];
+   line("الكود",[...nums,...(old?["بلا"]:[])],y+340,"#ffd23f");
+   acc.forEach((x,j)=>line(x,[...nums.map(n=>get(c,"a"+j+"_"+n)),...(old?[get(c,"a"+j)]:[])],y+369+j*29));
   });
-  pages.push(atob(cv.toDataURL("image/jpeg",0.92).split(",")[1]));
+  const u=cv.toDataURL("image/jpeg",0.92);pages.push(atob(u.split(",")[1]));
  }
  return makePdf(pages)}
 function makePdf(pages){
