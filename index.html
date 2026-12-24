@@ -3,7 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>مخزن أبواب هاوس دور</title>
+<title>جرد ابواب</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-title" content="جرد ابواب">
+<meta name="theme-color" content="#061e56">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="جرد ابواب">
+<meta name="theme-color" content="#0a2463">
 <meta name="claude:search" content="برنامج مخزن أبواب هاوس دور حسب اللون والكود والقياس. يسجّل البيع والإضافة بالتاريخ والوقت ويعرض السجل.">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -36,7 +46,7 @@ small{color:var(--mute);display:block}#msg{text-align:center;color:var(--mute);m
 <h1>مخزن أبواب هاوس دور</h1>
 <div class="row"><button id="t1" class="on">المخزن</button><button id="t2">سجل الحركة</button><button id="exp">تصدير الجرد</button><button id="share">ربط هاتف آخر</button></div>
 <div id="msg">جارٍ تحميل المخزن…</div>
-<section id="setup" hidden><p>ضع رابط قاعدة البيانات من Firebase (مرة واحدة فقط).</p>
+<section id="setup" hidden><p>الصق رابط قاعدة البيانات من Firebase، أو رابط الربط المرسل من الهاتف الأول.</p>
 <input id="url" dir="ltr" placeholder="https://....firebaseio.com" aria-label="رابط قاعدة البيانات">
 <div class="row"><button id="go">ربط</button></div></section>
 <section id="stock"><div id="colors"></div><h2 id="title"></h2><table id="doors"></table><table id="acc"></table></section>
@@ -148,7 +158,9 @@ function start(){
 try{cfg=JSON.parse(location.hash.length>1?atob(location.hash.slice(1)):localStorage.getItem("hdcfg"))}catch(e){}
 if(cfg&&good(cfg.u)&&/^[a-f0-9]{32}$/.test(cfg.k)){try{localStorage.setItem("hdcfg",JSON.stringify(cfg))}catch(e){}start()}
 else{cfg=null;$("setup").hidden=false;$("msg").textContent=""}
-$("go").onclick=()=>{const u=$("url").value.trim().replace(/\/+$/,"");
+$("go").onclick=()=>{const t=$("url").value.trim();
+ if(t.includes("#")){try{const c=JSON.parse(atob(t.split("#")[1]));if(good(c.u)&&/^[a-f0-9]{32}$/.test(c.k)){cfg=c;try{localStorage.setItem("hdcfg",JSON.stringify(c))}catch(e){}$("msg").textContent="";return start()}}catch(e){}return $("msg").textContent="رابط الربط غير صحيح."}
+ const u=t.replace(/\/+$/,"");
  if(!good(u))return $("msg").textContent="الرابط غير صحيح.";
  cfg={u,k:[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,"0")).join("")};
  try{localStorage.setItem("hdcfg",JSON.stringify(cfg))}catch(e){}$("msg").textContent="";start()};
